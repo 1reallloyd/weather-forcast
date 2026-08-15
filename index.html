@@ -66,6 +66,32 @@
         rgba(40, 70, 130, 0.7) 100%);
     }
 
+    /* Ambient cloud layers — soft, slow drifting light patches that add sky-like depth.
+       Purely atmospheric; opacity kept low so they never compete with content. */
+    .cloud-layer {
+      position: fixed;
+      inset: -15% -25%;
+      z-index: 0;
+      pointer-events: none;
+      will-change: transform;
+    }
+    .cloud-layer-1 {
+      background:
+        radial-gradient(ellipse 420px 150px at 18% 26%, rgba(255,255,255,0.055), transparent 70%),
+        radial-gradient(ellipse 460px 170px at 72% 14%, rgba(255,255,255,0.04), transparent 70%);
+      animation: driftClouds 100s linear infinite;
+    }
+    .cloud-layer-2 {
+      background:
+        radial-gradient(ellipse 340px 130px at 42% 58%, rgba(255,255,255,0.035), transparent 70%),
+        radial-gradient(ellipse 320px 120px at 88% 70%, rgba(255,255,255,0.03), transparent 70%);
+      animation: driftClouds 150s linear infinite reverse;
+    }
+    @keyframes driftClouds {
+      from { transform: translate3d(0, 0, 0); }
+      to   { transform: translate3d(-6%, 0, 0); }
+    }
+
     /* App container */
     .app {
       position: relative;
@@ -207,8 +233,7 @@
       border-radius: var(--radius);
       border: 1px solid var(--card-border);
       padding: 16px;
-      transition: var(--transition);
-      animation: fadeInUp 0.5s ease-out both;
+      transition: var(--transition), opacity 0.7s cubic-bezier(0.25, 0.8, 0.25, 1), transform 0.7s cubic-bezier(0.25, 0.8, 0.25, 1);
       position: relative;
       overflow: hidden;
     }
@@ -217,6 +242,20 @@
       background: var(--card-bg-hover);
       transform: translateY(-2px);
       box-shadow: var(--shadow);
+    }
+
+    /* Scroll reveal — cards start slightly lowered and faded, then settle into
+       place as they cross into view. Order-based stagger is applied inline via JS. */
+    .reveal {
+      opacity: 0;
+      transform: translateY(26px);
+    }
+    .reveal.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    .reveal.visible:hover {
+      transform: translateY(-2px);
     }
 
     .card-header {
@@ -997,15 +1036,6 @@
       50% { transform: translateY(-6px); }
     }
 
-    .card:nth-child(1) { animation-delay: 0.05s; }
-    .card:nth-child(2) { animation-delay: 0.1s; }
-    .card:nth-child(3) { animation-delay: 0.15s; }
-    .card:nth-child(4) { animation-delay: 0.2s; }
-    .card:nth-child(5) { animation-delay: 0.25s; }
-    .card:nth-child(6) { animation-delay: 0.3s; }
-    .card:nth-child(7) { animation-delay: 0.35s; }
-    .card:nth-child(8) { animation-delay: 0.4s; }
-
     /* Desktop enhancements */
     @media (min-width: 1100px) {
       .left-panel .header { padding-top: 12px; }
@@ -1025,10 +1055,28 @@
       background: rgba(255,255,255,0.2);
       border-radius: 3px;
     }
+
+    /* Respect reduced-motion preferences: content still appears, just without motion */
+    @media (prefers-reduced-motion: reduce) {
+      .reveal, .reveal.visible {
+        opacity: 1 !important;
+        transform: none !important;
+        transition: none !important;
+      }
+      .cloud-layer { animation: none !important; }
+      .bg { transition: none !important; }
+      *, *::before, *::after {
+        animation-duration: 0.001ms !important;
+        animation-iteration-count: 1 !important;
+        scroll-behavior: auto !important;
+      }
+    }
   </style>
 </head>
 <body>
   <div class="bg" id="bg"></div>
+  <div class="cloud-layer cloud-layer-1" id="cloudLayer1"></div>
+  <div class="cloud-layer cloud-layer-2" id="cloudLayer2"></div>
 
   <div class="app">
     <div class="left-panel">
@@ -1053,14 +1101,14 @@
 
       <!-- Hourly Forecast -->
       <div class="cards">
-        <div class="card">
+        <div class="card reveal">
           <div class="hourly-scroll" id="hourly">
             <!-- filled by JS -->
           </div>
         </div>
 
         <!-- 10-Day Forecast -->
-        <div class="card">
+        <div class="card reveal">
           <div class="card-header">
             <span>📅</span> 10-DAY FORECAST
           </div>
@@ -1074,7 +1122,7 @@
     <div class="right-panel">
       <div class="cards" style="padding-top: 16px;">
         <!-- Moon -->
-        <div class="card">
+        <div class="card reveal">
           <div class="card-header">
             <span>○</span> WANING CRESCENT
           </div>
@@ -1099,14 +1147,14 @@
 
         <!-- Humidity + Pressure -->
         <div class="two-col">
-          <div class="card">
+          <div class="card reveal">
             <div class="card-header">
               <span>💧</span> HUMIDITY
             </div>
             <div class="metric-value" id="humidityVal">--%</div>
             <div class="metric-desc" id="dewPointDesc">The dew point is --° right now.</div>
           </div>
-          <div class="card">
+          <div class="card reveal">
             <div class="card-header">
               <span>⦿</span> PRESSURE
             </div>
@@ -1129,7 +1177,7 @@
 
         <!-- Averages + Feels Like -->
         <div class="two-col">
-          <div class="card">
+          <div class="card reveal">
             <div class="card-header">
               <span>📈</span> AVERAGES
             </div>
@@ -1146,7 +1194,7 @@
               </div>
             </div>
           </div>
-          <div class="card">
+          <div class="card reveal">
             <div class="card-header">
               <span>🌡️</span> FEELS LIKE
             </div>
@@ -1156,7 +1204,7 @@
         </div>
 
         <!-- Wind -->
-        <div class="card" style="position:relative;" id="windCard">
+        <div class="card reveal" style="position:relative;" id="windCard">
           <div class="card-header">
             <span>💨</span> WIND
           </div>
@@ -1199,7 +1247,7 @@
 
         <!-- UV + Sunrise -->
         <div class="mini-row">
-          <div class="card">
+          <div class="card reveal">
             <div class="card-header">
               <span>☀️</span> UV INDEX
             </div>
@@ -1208,7 +1256,7 @@
             </div>
             <div class="metric-desc" id="uvDesc">—</div>
           </div>
-          <div class="card">
+          <div class="card reveal">
             <div class="card-header">
               <span>🌅</span> SUNRISE
             </div>
@@ -1225,13 +1273,13 @@
 
         <!-- Precip + Visibility -->
         <div class="two-col">
-          <div class="card">
+          <div class="card reveal">
             <div class="card-header">
               <span>💧</span> PRECIPITATION
             </div>
             <div class="metric-value" id="precipVal">-- mm</div>
           </div>
-          <div class="card">
+          <div class="card reveal">
             <div class="card-header">
               <span>👁️</span> VISIBILITY
             </div>
@@ -1240,7 +1288,7 @@
         </div>
 
         <!-- Map -->
-        <div class="card map-card">
+        <div class="card map-card reveal">
           <div class="map-header">
             <span>☂️</span> PRECIPITATION
           </div>
@@ -1266,7 +1314,7 @@
         </div>
 
         <!-- Report Issue -->
-        <div class="card report-card" id="reportCard">
+        <div class="card report-card reveal" id="reportCard">
           <div class="report-icon">!</div>
           <div class="report-text">
             <h4>Report an Issue</h4>
@@ -1608,6 +1656,37 @@
       });
     }
 
+    // ========== SCROLL REVEAL ==========
+    // Cards fade + rise into place as they cross into view, in document order,
+    // with a light stagger. Falls back to instant visibility if IntersectionObserver
+    // isn't available, and is fully disabled for prefers-reduced-motion via CSS.
+    function setupScrollReveal() {
+      const revealEls = Array.from(document.querySelectorAll('.reveal'));
+      if (!revealEls.length) return;
+
+      const prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      revealEls.forEach((el, i) => {
+        el.style.transitionDelay = prefersReduced ? '0s' : Math.min(i * 0.06, 0.3) + 's';
+      });
+
+      if (prefersReduced || !('IntersectionObserver' in window)) {
+        revealEls.forEach(el => el.classList.add('visible'));
+        return;
+      }
+
+      const observer = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('visible');
+            observer.unobserve(entry.target);
+          }
+        });
+      }, { threshold: 0.12, rootMargin: '0px 0px -6% 0px' });
+
+      revealEls.forEach(el => observer.observe(el));
+    }
+
     // ========== INTERACTIONS ==========
     function setupInteractions() {
       const windCard = document.getElementById("windCard");
@@ -1648,12 +1727,20 @@
         locLabel.addEventListener("click", () => requestLocation(true));
       }
 
+      const prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       let ticking = false;
       const bg = document.getElementById("bg");
+      const cloud1 = document.getElementById("cloudLayer1");
+      const cloud2 = document.getElementById("cloudLayer2");
       window.addEventListener("scroll", () => {
+        if (prefersReduced) return;
         if (!ticking) {
           requestAnimationFrame(() => {
-            if (bg) bg.style.transform = `scale(1.05) translateY(${window.scrollY * 0.12}px)`;
+            const y = window.scrollY;
+            if (bg) bg.style.transform = `scale(1.05) translateY(${y * 0.12}px)`;
+            // Cloud layers drift at different depths for a subtle parallax-sky feel
+            if (cloud1) cloud1.style.transform = `translate3d(0, ${y * 0.05}px, 0)`;
+            if (cloud2) cloud2.style.transform = `translate3d(0, ${y * -0.03}px, 0)`;
             ticking = false;
           });
           ticking = true;
@@ -1997,6 +2084,7 @@
 
     function init() {
       setupInteractions();
+      setupScrollReveal();
       
       // Check if we should use geolocation on load
       const useGeolocation = window.isSecureContext && 'geolocation' in navigator;
